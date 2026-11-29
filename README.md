@@ -6,5 +6,5 @@ Interactive visualiser for 5 search algorithms: A*, Dijkstra's, BFS, Greedy Best
 - Visualise the search, then see the final path highlighted
 - Shows time complexity, space complexity, nodes explored, path length, path cost, and search time
 
-Live demo: [add your Vercel link here after Step 5]
+Live demo: https://pathfinding-agent-visualiser.vercel.app
 Built with HTML, CSS, JavaScript. No build step.
