@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Pathfinding Agent Visualiser</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f6f5; --surface:#ffffff; --surface2:#eef2f0; --ink:#13211c; --muted:#5b6b64; --line:#dce3df;
+  --teal:#0e7569; --teal-dark:#0a5c53; --teal-soft:#e0f2ee;
+  --amber:#f2b705; --red:#e5484d; --green:#1a9e54; --wall:#1e2b26; --visited:#7dd3c8; --visited2:#3aa99b;
+  --weight:#b45309;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0c1210; --surface:#151d1a; --surface2:#1c2622; --ink:#e8f0ec; --muted:#9db0a6; --line:#2a3731; --teal:#2dd4bf; --teal-dark:#5eead4; --teal-soft:#12332e; --wall:#e8f0ec; --visited:#134e4a; --visited2:#0f766e; }
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Manrope",system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+button{font-family:inherit;cursor:pointer;min-height:44px}
+.mono{font-family:"IBM Plex Mono",monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+.top{padding:10px 0 6px}
+.eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);font-weight:800}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:8px 0 10px;letter-spacing:-.03em}
+.lede{color:var(--muted);max-width:720px;font-size:16px;margin:0}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0}
+.step{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px 7px 7px;font-size:13px;font-weight:700}
+.step b{width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font-size:13px;flex:none}
+@media(prefers-color-scheme:dark){.step b{color:#06201c}}
+/* Algorithm picker */
+.section-label{font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin:26px 0 10px;color:var(--ink)}
+.algos{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media(max-width:900px){.algos{grid-template-columns:repeat(2,1fr)} .algos .algo:last-child{grid-column:span 2}}
+@media(max-width:480px){.algos{grid-template-columns:1fr} .algos .algo:last-child{grid-column:span 1}}
+.algo{text-align:left;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:14px;transition:border-color .15s, background .15s}
+.algo:hover{border-color:var(--teal)}
+.algo.active{border-color:var(--teal);background:var(--teal-soft);box-shadow:inset 0 0 0 1px var(--teal)}
+.algo .name{font-weight:800;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.algo .tag{font-size:10px;letter-spacing:.06em;text-transform:uppercase;background:var(--ink);color:var(--bg);padding:3px 7px;border-radius:999px;white-space:nowrap}
+.algo p{margin:6px 0 10px;font-size:12.5px;color:var(--muted);line-height:1.45;min-height:36px}
+.algo .cx{font-family:"IBM Plex Mono",monospace;font-size:11px;display:flex;gap:10px;color:var(--ink)}
+.algo .cx span b{color:var(--teal);font-weight:600}
+/* Toolbar */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px;margin-top:18px}
+.tool-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.tool-group + .tool-group{border-left:1px solid var(--line);padding-left:10px;margin-left:2px}
+@media(max-width:700px){.tool-group + .tool-group{border-left:none;padding-left:0;margin-left:0}}
+.tlabel{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-right:2px}
+.tool{border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;padding:8px 13px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:7px}
+.tool.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dot{width:12px;height:12px;border-radius:3px;flex:none}
+.btn{border-radius:10px;padding:9px 16px;font-weight:800;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn-primary{background:var(--teal);border-color:var(--teal);color:#fff;font-size:15px;padding:10px 22px}
+@media(prefers-color-scheme:dark){.btn-primary{color:#052e2a}}
+.btn-primary:disabled{opacity:.55;cursor:wait}
+.btn-danger{color:var(--red)}
+select.speed{font:inherit;font-weight:700;font-size:13px;border:1px solid var(--line);background:var(--surface2);color:var(--ink);border-radius:10px;padding:9px 10px;min-height:44px}
+/* Layout */
+.layout{display:grid;grid-template-columns:1fr 330px;gap:16px;margin-top:16px;align-items:start}
+@media(max-width:960px){.layout{grid-template-columns:1fr}}
+.board-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:12px}
+.board-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 4px 10px;flex-wrap:wrap}
+.status{font-size:13px;font-weight:700}
+.status span{color:var(--muted);font-weight:600}
+.pill{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--teal-soft);color:var(--teal-dark)}
+#board{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.cell{aspect-ratio:1;background:var(--surface);position:relative;cursor:pointer;min-width:0}
+.cell:hover{outline:2px solid var(--teal);outline-offset:-2px;z-index:2}
+.cell.wall{background:var(--wall);animation:pop .12s ease}
+.cell.weight{background:#fde9c8}
+@media(prefers-color-scheme:dark){.cell.weight{background:#573a10}}
+.cell.weight::after{content:"5";position:absolute;inset:0;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--weight)}
+@media(prefers-color-scheme:dark){.cell.weight::after{color:#fbbf24}}
+.cell.visited{background:var(--visited);animation:visit .3s ease}
+.cell.visited2{background:var(--visited2)}
+.cell.path{background:var(--amber)!important;animation:pathIn .25s ease}
+.cell.start,.cell.goal{z-index:3;cursor:grab}
+.cell.start{background:var(--green)!important}
+.cell.goal{background:var(--red)!important}
+.cell.start::after,.cell.goal::after{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:900;font-size:clamp(9px,1.6vw,14px)}
+.cell.start::after{content:"S"}
+.cell.goal::after{content:"G"}
+@keyframes pop{from{transform:scale(.6)}to{transform:scale(1)}}
+@keyframes visit{from{transform:scale(.4);border-radius:50%}to{transform:scale(1)}}
+@keyframes pathIn{from{transform:scale(.5)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.cell{animation:none!important}}
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:12px 4px 2px;font-size:12px;font-weight:600;color:var(--muted)}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block;vertical-align:-2px;margin-right:5px;border:1px solid var(--line)}
+/* Sidebar */
+.side{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card h3{margin:0 0 4px;font-size:15px}
+.card .sub{font-size:12.5px;color:var(--muted);margin:0 0 12px}
+.big-result{display:none}
+.big-result.show{display:block;border-color:var(--teal)}
+.verdict{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.verdict small{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-top:2px}
+.cx-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.cx-box{background:var(--surface2);border-radius:10px;padding:10px 12px}
+.cx-box .k{font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.cx-box .v{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:16px;margin-top:2px}
+.cx-box .n{font-size:11px;color:var(--muted)}
+.stat-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+.stat-row:last-child{border-bottom:none}
+.stat-row b{font-family:"IBM Plex Mono",monospace;font-weight:600}
+.props{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px}
+.props div{background:var(--surface2);border-radius:8px;padding:8px 10px}
+.props b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:2px}
+code.snippet{display:block;background:#0f1a16;color:#a7f3d0;font-family:"IBM Plex Mono",monospace;font-size:11.5px;line-height:1.65;padding:12px;border-radius:10px;white-space:pre;overflow-x:auto}
+@media(prefers-color-scheme:dark){code.snippet{background:#0a0f0d}}
+/* Compare table */
+.compare{margin-top:22px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;overflow:hidden}
+.compare h2{font-size:18px;margin:0 0 4px;letter-spacing:-.01em}
+.compare p{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.cmp-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media(max-width:900px){.cmp-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:520px){.cmp-grid{grid-template-columns:1fr}}
+.cmp{border:1px solid var(--line);border-radius:10px;padding:12px;font-size:12.5px}
+.cmp.active{border-color:var(--teal);background:var(--teal-soft)}
+.cmp h4{margin:0 0 8px;font-size:13.5px}
+.cmp dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:3px 8px}
+.cmp dt{color:var(--muted);font-weight:700}
+.cmp dd{margin:0;font-family:"IBM Plex Mono",monospace;font-size:11.5px;text-align:right}
+.foot{margin-top:18px;font-size:12.5px;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">Search Algorithms · Interactive Visualiser</div>
+    <h1>Pathfinding Agent Visualiser</h1>
+    <p class="lede">Watch a search agent find its way. Pick an algorithm, place the start and goal, draw walls — then run it and see exactly which cells it explored, the final path it chose, and what that cost in time and space.</p>
+    <div class="steps">
+      <div class="step"><b>1</b> Choose an algorithm</div>
+      <div class="step"><b>2</b> Place Start &amp; Goal — drag them, or use the tools</div>
+      <div class="step"><b>3</b> Draw walls &amp; weights</div>
+      <div class="step"><b>4</b> Press Visualise</div>
+    </div>
+  </header>
+
+  <div class="section-label">Algorithms — click to select</div>
+  <div class="algos" id="algos" role="group" aria-label="Choose algorithm"></div>
+
+  <div class="toolbar">
+    <div class="tool-group">
+      <span class="tlabel">Place</span>
+      <button class="tool" data-tool="start"><span class="dot" style="background:var(--green)"></span>Start</button>
+      <button class="tool" data-tool="goal"><span class="dot" style="background:var(--red)"></span>Goal</button>
+      <button class="tool active" data-tool="wall"><span class="dot" style="background:var(--wall);border:1px solid var(--line)"></span>Wall</button>
+      <button class="tool" data-tool="weight"><span class="dot" style="background:#f5c86e"></span>Weight ×5</button>
+      <button class="tool" data-tool="erase"><span class="dot" style="background:var(--surface);border:1.5px solid var(--muted)"></span>Eraser</button>
+    </div>
+    <div class="tool-group">
+      <span class="tlabel">Maze</span>
+      <button class="btn" id="btnRandom">Random maze</button>
+      <button class="btn" id="btnDivision">Recursive division</button>
+    </div>
+    <div class="tool-group">
+      <span class="tlabel">Speed</span>
+      <select class="speed" id="speed" aria-label="Animation speed">
+        <option value="2">Fast</option>
+        <option value="10" selected>Normal</option>
+        <option value="30">Slow — step by step</option>
+      </select>
+    </div>
+    <div class="tool-group" style="margin-left:auto">
+      <button class="btn" id="btnClearPath">Clear path</button>
+      <button class="btn btn-danger" id="btnClear">Clear board</button>
+      <button class="btn btn-primary" id="btnRun">▶ Visualise</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="board-card">
+      <div class="board-head">
+        <div class="status" id="status">Ready. <span>Drag on the grid to draw walls. Drag S or G to move them.</span></div>
+        <div class="pill" id="algoPill">A* Search selected</div>
+      </div>
+      <div id="board" aria-label="Pathfinding grid"></div>
+      <div class="legend">
+        <span><i style="background:var(--green)"></i>Start (S)</span>
+        <span><i style="background:var(--red)"></i>Goal (G)</span>
+        <span><i style="background:var(--wall)"></i>Wall</span>
+        <span><i style="background:#fde9c8"></i>Weight — costs 5 to cross</span>
+        <span><i style="background:var(--visited2)"></i>Explored</span>
+        <span><i style="background:var(--amber)"></i>Final path</span>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="card big-result" id="resultCard">
+        <div class="verdict" id="verdict">—</div>
+        <div class="cx-grid">
+          <div class="cx-box"><div class="k">Time complexity</div><div class="v" id="rTime">—</div><div class="n" id="rTimeNote"></div></div>
+          <div class="cx-box"><div class="k">Space complexity</div><div class="v" id="rSpace">—</div><div class="n" id="rSpaceNote"></div></div>
+        </div>
+        <div style="margin-top:10px">
+          <div class="stat-row"><span>Nodes explored</span><b id="rVisited">—</b></div>
+          <div class="stat-row"><span>Path length (cells)</span><b id="rLen">—</b></div>
+          <div class="stat-row"><span>Path cost</span><b id="rCost">—</b></div>
+          <div class="stat-row"><span>Search time (actual)</span><b id="rMs">—</b></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 id="aboutName">About this algorithm</h3>
+        <p class="sub" id="aboutDesc"></p>
+        <div class="props">
+          <div><b>Type</b><span id="pType"></span></div>
+          <div><b>Data structure</b><span id="pDS"></span></div>
+          <div><b>Complete?</b><span id="pComplete"></span></div>
+          <div><b>Optimal?</b><span id="pOptimal"></span></div>
+        </div>
+        <p class="sub" style="margin:12px 0 6px"><strong style="color:var(--ink)">In one line:</strong> <span id="pViva"></span></p>
+      </div>
+
+      <div class="card">
+        <h3>How to read the grid</h3>
+        <p class="sub" style="margin-bottom:0">Teal cells flood outward as the frontier expands — that flood <em>is</em> the search. When the goal is reached, the agent backtracks through parent pointers and paints the final path in yellow. Try the same maze with BFS, then DFS: same start, same goal, completely different flood — and often a different path.</p>
+      </div>
+
+      <div class="card">
+        <h3>Notation</h3>
+        <p class="sub" style="margin-bottom:0"><span class="mono">b</span> = branching factor · <span class="mono">d</span> = depth of shallowest goal · <span class="mono">m</span> = maximum depth · <span class="mono">V</span> = vertices (cells) · <span class="mono">E</span> = edges. A* and Greedy use the Manhattan-distance heuristic <span class="mono">h(n)</span>.</p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="compare">
+    <h2>All five, side by side</h2>
+    <p>Run each algorithm on the same maze and compare “Nodes explored” above with these theoretical bounds.</p>
+    <div class="cmp-grid" id="cmpGrid"></div>
+  </section>
+
+  <p class="foot">BFS, DFS and Dijkstra's (uniform-cost) are uninformed (blind) search — Dijkstra's differs from BFS only by expanding on cost g(n) so far, with no heuristic. Only Greedy Best-First and A* are informed, using the heuristic h(n). Weights only affect Dijkstra and A* — BFS, DFS and Greedy treat a weighted cell as a normal cell.</p>
+</div>
+
+<script>
+var ROWS = 21, COLS = 34;
+var ALGOS = {
+  astar: { name:"A* Search", tag:"Informed", desc:"Expands the node with lowest f(n) = g(n) + h(n). Smart and optimal.", time:"O(b^d)", timeNote:"worst case · much faster with a good h(n)", space:"O(b^d)", spaceNote:"stores all generated nodes", type:"Informed (heuristic)", ds:"Priority queue (min-heap on f)", complete:"Yes", optimal:"Yes — if h(n) is admissible", viva:"Best of Dijkstra + Greedy: uses actual cost so far plus estimated cost to goal." },
+  dijkstra: { name:"Dijkstra's", tag:"Uninformed · Cost", desc:"Expands the cheapest node first by g(n). Always finds the lowest-cost path.", time:"O((V+E) log V)", timeNote:"with a binary heap", space:"O(V)", spaceNote:"one distance per cell", type:"Uniform-cost search", ds:"Priority queue (min-heap on g)", complete:"Yes", optimal:"Yes — lowest cost guaranteed", viva:"Uniform-cost search: optimal, but explores in all directions because it has no sense of where the goal is." },
+  bfs: { name:"Breadth-First (BFS)", tag:"Uninformed", desc:"Explores level by level, like ripples in water. Shortest path in steps.", time:"O(b^d)", timeNote:"= O(V + E) on a grid", space:"O(b^d)", spaceNote:"= O(V) — frontier can hold a whole level", type:"Uninformed (blind)", ds:"Queue (FIFO)", complete:"Yes", optimal:"Yes — when every step costs 1", viva:"Complete and optimal for unweighted grids, but memory-hungry because it stores the entire frontier." },
+  greedy: { name:"Greedy Best-First", tag:"Informed", desc:"Rushes straight at the goal using only h(n). Fast, but can be fooled by walls.", time:"O(b^m)", timeNote:"worst case · often much faster in practice", space:"O(b^m)", spaceNote:"keeps generated nodes in memory", type:"Informed (heuristic)", ds:"Priority queue (min-heap on h)", complete:"No — can loop / get stuck in dead ends", optimal:"No", viva:"Only looks at the estimate to the goal, never at cost already paid — so it is fast but not optimal." },
+  dfs: { name:"Depth-First (DFS)", tag:"Uninformed", desc:"Dives down one path as deep as it can, then backtracks. Low memory, wild paths.", time:"O(b^m)", timeNote:"may explore far past the goal depth", space:"O(b·m)", spaceNote:"only stores the current path + siblings", type:"Uninformed (blind)", ds:"Stack (LIFO)", complete:"No — can go down an infinite / very deep branch", optimal:"No — first path found wins", viva:"Uses the least memory of all five, but the first path it finds is rarely the shortest." }
+};
+var ORDER = ["astar","dijkstra","bfs","greedy","dfs"];
+var selected = "astar", tool = "wall";
+var start = {r:10, c:6}, goal = {r:10, c:27};
+var grid = [], cellEls = [], mouseDown = false, dragNode = null, animToken = 0, running = false;
+
+var board = document.getElementById('board');
+board.style.gridTemplateColumns = "repeat(" + COLS + ", 1fr)";
+
+function buildGrid(){
+  grid = []; cellEls = []; board.innerHTML = "";
+  for (var r=0;r<ROWS;r++){
+    grid.push([]); cellEls.push([]);
+    for (var c=0;c<COLS;c++){
+      grid[r].push({r:r,c:c,wall:false,weight:false});
+      var d = document.createElement('div');
+      d.className = "cell"; d.dataset.r=r; d.dataset.c=c;
+      board.appendChild(d); cellEls[r].push(d);
+    }
+  }
+  paintEndpoints();
+}
+function paintEndpoints(){
+  for (var r=0;r<ROWS;r++) for (var c=0;c<COLS;c++){
+    cellEls[r][c].classList.toggle('start', r===start.r && c===start.c);
+    cellEls[r][c].classList.toggle('goal', r===goal.r && c===goal.c);
+  }
+}
+function isEndpoint(r,c){ return (r===start.r&&c===start.c)||(r===goal.r&&c===goal.c); }
+
+function cellFromEvent(e){
+  var t = document.elementFromPoint(e.clientX, e.clientY);
+  if (!t || !t.classList || !t.classList.contains('cell')) return null;
+  return {r:+t.dataset.r, c:+t.dataset.c};
+}
+function applyTool(r,c){
+  if (dragNode === 'start'){ if(!grid[r][c].wall && !(r===goal.r&&c===goal.c)){ start={r:r,c:c}; paintEndpoints(); } return; }
+  if (dragNode === 'goal'){ if(!grid[r][c].wall && !(r===start.r&&c===start.c)){ goal={r:r,c:c}; paintEndpoints(); } return; }
+  if (isEndpoint(r,c)) return;
+  var n = grid[r][c], el = cellEls[r][c];
+  if (tool==='wall'){ n.wall=true; n.weight=false; el.classList.add('wall'); el.classList.remove('weight'); }
+  else if (tool==='weight'){ n.weight=true; n.wall=false; el.classList.add('weight'); el.classList.remove('wall'); }
+  else if (tool==='erase'){ n.wall=false; n.weight=false; el.classList.remove('wall','weight'); }
+  else if (tool==='start'){ start={r:r,c:c}; paintEndpoints(); }
+  else if (tool==='goal'){ goal={r:r,c:c}; paintEndpoints(); }
+}
+board.addEventListener('pointerdown', function(e){
+  e.preventDefault(); clearPathVisual(false);
+  var pos = cellFromEvent(e); if(!pos) return;
+  mouseDown = true;
+  if (pos.r===start.r && pos.c===start.c) dragNode='start';
+  else if (pos.r===goal.r && pos.c===goal.c) dragNode='goal';
+  else dragNode=null;
+  applyTool(pos.r,pos.c);
+});
+board.addEventListener('pointermove', function(e){ if(!mouseDown) return; var pos=cellFromEvent(e); if(pos) applyTool(pos.r,pos.c); });
+window.addEventListener('pointerup', function(){ mouseDown=false; dragNode=null; });
+
+/* ---------- Algorithms ---------- */
+function neighbors(n){
+  var dirs=[[-1,0],[1,0],[0,-1],[0,1]], out=[];
+  for (var i=0;i<4;i++){ var r=n.r+dirs[i][0], c=n.c+dirs[i][1];
+    if (r>=0&&r<ROWS&&c>=0&&c<COLS&&!grid[r][c].wall) out.push(grid[r][c]); }
+  return out;
+}
+function h(a){ return Math.abs(a.r-goal.r)+Math.abs(a.c-goal.c); }
+function costOf(n){ return n.weight?5:1; }
+function key(n){ return n.r*COLS+n.c; }
+
+function runSearch(algo){
+  var t0 = performance.now();
+  var visitedOrder=[], parent={}, dist={}, seen={}, found=false;
+  var s = grid[start.r][start.c], g = grid[goal.r][goal.c];
+  if (algo==='bfs'){
+    var q=[s]; seen[key(s)]=true; dist[key(s)]=0;
+    while(q.length){ var cur=q.shift(); visitedOrder.push(cur); if(cur===g){found=true;break;}
+      var ns=neighbors(cur); for(var i=0;i<ns.length;i++){ if(!seen[key(ns[i])]){ seen[key(ns[i])]=true; parent[key(ns[i])]=cur; dist[key(ns[i])]=dist[key(cur)]+1; q.push(ns[i]); } } }
+  } else if (algo==='dfs'){
+    var st=[s]; seen[key(s)]=true;
+    while(st.length){ var cur2=st.pop(); visitedOrder.push(cur2); if(cur2===g){found=true;break;}
+      var ns2=neighbors(cur2); for(var j=ns2.length-1;j>=0;j--){ if(!seen[key(ns2[j])]){ seen[key(ns2[j])]=true; parent[key(ns2[j])]=cur2; st.push(ns2[j]); } } }
+  } else {
+    // priority-queue searches: dijkstra (g), greedy (h), astar (g+h)
+    dist[key(s)]=0; var open=[{n:s, p: algo==='greedy'? h(s) : 0}]; var closed={};
+    while(open.length){
+      var bi=0; for(var k=1;k<open.length;k++) if(open[k].p<open[bi].p) bi=k;
+      var curN = open.splice(bi,1)[0].n;
+      if (closed[key(curN)]) continue; closed[key(curN)]=true; visitedOrder.push(curN);
+      if (curN===g){ found=true; break; }
+      var ns3=neighbors(curN);
+      for(var m=0;m<ns3.length;m++){ var nb=ns3[m];
+        if (algo==='greedy'){ if(!closed[key(nb)] && !parent[key(nb)] && nb!==s){ parent[key(nb)]=curN; open.push({n:nb,p:h(nb)}); } }
+        else { var nd = dist[key(curN)] + costOf(nb);
+          if (dist[key(nb)]===undefined || nd < dist[key(nb)]){ dist[key(nb)]=nd; parent[key(nb)]=curN; open.push({n:nb, p: algo==='astar'? nd + h(nb) : nd}); } }
+      }
+    }
+  }
+  var path=[], pathCost=0;
+  if (found){ var cur3=g; while(cur3){ path.unshift(cur3); if(parent[key(cur3)]) pathCost += (algo==='dijkstra'||algo==='astar') ? costOf(cur3) : 1; cur3 = parent[key(cur3)]; } }
+  return {visited:visitedOrder, path:path, found:found, cost:pathCost, ms:performance.now()-t0};
+}
+
+/* ---------- Animation ---------- */
+function clearPathVisual(resetStats){
+  animToken++;
+  for (var r=0;r<ROWS;r++) for (var c=0;c<COLS;c++) cellEls[r][c].classList.remove('visited','visited2','path');
+  if (resetStats !== false) document.getElementById('resultCard').classList.remove('show');
+}
+function setStatus(html){ document.getElementById('status').innerHTML = html; }
+
+document.getElementById('btnRun').addEventListener('click', function(){
+  if (running) return;
+  clearPathVisual(false);
+  var token = animToken, algo = selected, A = ALGOS[algo];
+  var res = runSearch(algo);
+  running = true;
+  var btn = document.getElementById('btnRun'); btn.disabled = true; btn.textContent = "Searching…";
+  setStatus("Searching with <b>"+A.name+"</b> <span>— frontier expanding…</span>");
+  var delay = +document.getElementById('speed').value;
+  var batch = delay<=2 ? 6 : (delay<=10 ? 3 : 1);
+  var i = 0;
+  function step(){
+    if (token !== animToken){ running=false; btn.disabled=false; btn.textContent="▶ Visualise"; return; }
+    var end = Math.min(i+batch, res.visited.length);
+    for (; i<end; i++){ var n=res.visited[i]; if(!isEndpoint(n.r,n.c)) cellEls[n.r][n.c].classList.add(i%3===0?'visited2':'visited'); }
+    if (i < res.visited.length){ setTimeout(step, delay); return; }
+    // draw path
+    var j=0;
+    function drawPath(){
+      if (token !== animToken){ running=false; btn.disabled=false; btn.textContent="▶ Visualise"; return; }
+      if (j < res.path.length){ var p=res.path[j]; if(!isEndpoint(p.r,p.c)) cellEls[p.r][p.c].classList.add('path'); j++; setTimeout(drawPath, 18); return; }
+      running=false; btn.disabled=false; btn.textContent="▶ Visualise";
+      showResult(A, res);
+    }
+    if (res.found) drawPath(); else { running=false; btn.disabled=false; btn.textContent="▶ Visualise"; showResult(A,res); }
+  }
+  step();
+});
+
+function showResult(A, res){
+  document.getElementById('resultCard').classList.add('show');
+  document.getElementById('verdict').innerHTML = res.found
+    ? "✓ Path found <small>"+A.name+" reached the goal. The yellow route is the final path.</small>"
+    : "✕ No path exists <small>The goal is walled off. Remove some walls and try again.</small>";
+  document.getElementById('rTime').textContent = A.time;
+  document.getElementById('rTimeNote').textContent = A.timeNote;
+  document.getElementById('rSpace').textContent = A.space;
+  document.getElementById('rSpaceNote').textContent = A.spaceNote;
+  document.getElementById('rVisited').textContent = res.visited.length + " cells";
+  document.getElementById('rLen').textContent = res.found ? res.path.length : "—";
+  document.getElementById('rCost').textContent = res.found ? res.cost : "—";
+  document.getElementById('rMs').textContent = res.ms.toFixed(2) + " ms";
+  setStatus(res.found
+    ? "<b>"+A.name+"</b> finished — explored "+res.visited.length+" cells, path of "+res.path.length+". <span>Try another algorithm on the same maze and compare.</span>"
+    : "<b>"+A.name+"</b> explored "+res.visited.length+" cells — <span>goal unreachable.</span>");
+  document.getElementById('resultCard').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+/* ---------- Controls ---------- */
+function renderAlgos(){
+  var wrap = document.getElementById('algos'); wrap.innerHTML="";
+  ORDER.forEach(function(id){
+    var a=ALGOS[id], b=document.createElement('button');
+    b.className="algo"+(id===selected?" active":""); b.dataset.algo=id;
+    b.innerHTML='<div class="name">'+a.name+'<span class="tag">'+a.tag+'</span></div><p>'+a.desc+'</p><div class="cx"><span>Time <b>'+a.time+'</b></span><span>Space <b>'+a.space+'</b></span></div>';
+    b.addEventListener('click', function(){ selected=id; renderAlgos(); renderAbout(); renderCmp(); document.getElementById('algoPill').textContent = a.name+" selected"; });
+    wrap.appendChild(b);
+  });
+}
+function renderAbout(){
+  var a=ALGOS[selected];
+  document.getElementById('aboutName').textContent = "About — " + a.name;
+  document.getElementById('aboutDesc').textContent = a.desc;
+  document.getElementById('pType').textContent = a.type;
+  document.getElementById('pDS').textContent = a.ds;
+  document.getElementById('pComplete').textContent = a.complete;
+  document.getElementById('pOptimal').textContent = a.optimal;
+  document.getElementById('pViva').textContent = a.viva;
+}
+function renderCmp(){
+  var wrap=document.getElementById('cmpGrid'); wrap.innerHTML="";
+  ORDER.forEach(function(id){ var a=ALGOS[id], d=document.createElement('div');
+    d.className="cmp"+(id===selected?" active":"");
+    d.innerHTML="<h4>"+a.name+"</h4><dl><dt>Time</dt><dd>"+a.time+"</dd><dt>Space</dt><dd>"+a.space+"</dd><dt>Complete</dt><dd>"+(a.complete.startsWith("Yes")?"Yes":"No")+"</dd><dt>Optimal</dt><dd>"+(a.optimal.startsWith("Yes")?"Yes":"No")+"</dd></dl>";
+    wrap.appendChild(d); });
+}
+document.querySelectorAll('.tool').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('.tool').forEach(function(x){x.classList.remove('active')});
+    b.classList.add('active'); tool=b.dataset.tool;
+    if (tool==='start') setStatus("Place the start. <span>Click any empty cell.</span>");
+    else if (tool==='goal') setStatus("Place the goal. <span>Click any empty cell.</span>");
+    else setStatus("Ready. <span>Drag on the grid to draw.</span>");
+  });
+});
+document.getElementById('btnClearPath').addEventListener('click', function(){ clearPathVisual(true); running=false; var b=document.getElementById('btnRun'); b.disabled=false; b.textContent="▶ Visualise"; setStatus("Path cleared. <span>Walls, start and goal kept.</span>"); });
+document.getElementById('btnClear').addEventListener('click', function(){
+  buildGrid(); clearPathVisual(true); running=false; var b=document.getElementById('btnRun'); b.disabled=false; b.textContent="▶ Visualise";
+  setStatus("Board cleared. <span>Draw some walls and visualise.</span>");
+});
+document.getElementById('btnRandom').addEventListener('click', function(){
+  clearPathVisual(true);
+  for (var r=0;r<ROWS;r++) for (var c=0;c<COLS;c++){ var n=grid[r][c];
+    n.wall = !isEndpoint(r,c) && Math.random()<0.26; n.weight=false;
+    cellEls[r][c].classList.toggle('wall', n.wall); cellEls[r][c].classList.remove('weight'); }
+  setStatus("Random maze generated. <span>Now press Visualise.</span>");
+});
+document.getElementById('btnDivision').addEventListener('click', function(){
+  clearPathVisual(true);
+  for (var r=0;r<ROWS;r++) for (var c=0;c<COLS;c++){ grid[r][c].wall=false; grid[r][c].weight=false; cellEls[r][c].classList.remove('wall','weight'); }
+  function divide(r0,r1,c0,c1){
+    if (r1-r0<2 || c1-c0<2) return;
+    var horiz = (r1-r0) > (c1-c0) ? true : (r1-r0)<(c1-c0) ? false : Math.random()<0.5;
+    if (horiz){ var wr = r0+1+Math.floor(Math.random()*(r1-r0-1)); if(wr%2===0) wr++; if(wr>=r1) wr=r1-1;
+      var gap = c0+Math.floor(Math.random()*(c1-c0+1)); if(gap%2===1) gap++; if(gap>c1) gap=c1-1;
+      for (var c=c0;c<=c1;c++){ if(c!==gap && !isEndpoint(wr,c)){ grid[wr][c].wall=true; cellEls[wr][c].classList.add('wall'); } }
+      divide(r0,wr-1,c0,c1); divide(wr+1,r1,c0,c1);
+    } else { var wc = c0+1+Math.floor(Math.random()*(c1-c0-1)); if(wc%2===0) wc++; if(wc>=c1) wc=c1-1;
+      var gap2 = r0+Math.floor(Math.random()*(r1-r0+1)); if(gap2%2===1) gap2++; if(gap2>r1) gap2=r1-1;
+      for (var r=r0;r<=r1;r++){ if(r!==gap2 && !isEndpoint(r,wc)){ grid[r][wc].wall=true; cellEls[r][wc].classList.add('wall'); } }
+      divide(r0,r1,c0,wc-1); divide(r0,r1,wc+1,c1);
+    }
+  }
+  divide(0,ROWS-1,0,COLS-1);
+  setStatus("Maze generated by recursive division. <span>Every maze here is solvable — gaps are left in each wall.</span>");
+});
+
+buildGrid(); renderAlgos(); renderAbout(); renderCmp();
+</script>
+</body>
+</html>
